@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Custo Real Unitário (SKU)</title>
+    <!-- Carrega Tailwind CSS para estilização moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Define a fonte Inter e cores de fundo */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Fundo suave */
+        }
+        /* Estilo para os cards de resultados */
+        .result-card {
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .result-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+        /* Estilo de destaque para o custo final */
+        #custoTotalSku {
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-color': '#10b981', /* Esmeralda para destaque */
+                        'primary-dark': '#1f2937',
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-2xl p-6 md:p-12">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-primary-dark mb-2">Cálculo de Custo Final por SKU</h1>
+            <p class="text-lg text-gray-500">Rateio de Frete e Imposto DIFAL sobre a compra total.</p>
+        </header>
+
+        <section id="input-section" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            
+            <!-- Custo Unitário Fornecedor -->
+            <div class="space-y-1">
+                <label for="custoFornecedor" class="block text-sm font-bold text-gray-700">CUSTO UNITÁRIO DO FORNECEDOR (Base)</label>
+                <input type="number" id="custoFornecedor" oninput="calculateCost()" placeholder="Ex: 14.73" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150" value="0.00" min="0">
+            </div>
+
+            <!-- Valor da Compra Total -->
+            <div class="space-y-1">
+                <label for="valorCompraTotal" class="block text-sm font-bold text-gray-700">VALOR DA COMPRA TOTAL (Custo da NF)</label>
+                <input type="number" id="valorCompraTotal" oninput="calculateCost()" placeholder="Ex: 2210.00" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150" value="0.00" min="0">
+            </div>
+
+            <!-- Quantidade de Itens (Denominador) -->
+            <div class="space-y-1">
+                <label for="totalDeItens" class="block text-sm font-bold text-gray-700">QUANTIDADE TOTAL DE ITENS (SKUs)</label>
+                <input type="number" id="totalDeItens" oninput="calculateCost()" placeholder="Ex: 150" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150" value="1" min="1">
+            </div>
+
+            <!-- Frete Transportadora -->
+            <div class="space-y-1">
+                <label for="freteTransportadora" class="block text-sm font-bold text-gray-700">FRETE TRANSPORTADORA (R$)</label>
+                <input type="number" id="freteTransportadora" oninput="calculateCost()" placeholder="Ex: 128.00" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150" value="0.00" min="0">
+            </div>
+
+            <!-- Custo Coleta/Logística -->
+            <div class="space-y-1">
+                <label for="custoColetaLogistica" class="block text-sm font-bold text-gray-700">CUSTO COLETA/LOGÍSTICA (R$)</label>
+                <input type="number" id="custoColetaLogistica" oninput="calculateCost()" placeholder="Ex: 70.00" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150" value="0.00" min="0">
+            </div>
+            
+            <!-- Taxa DIFAL (Percentual) -->
+            <div class="space-y-1">
+                <label for="taxaDifal" class="block text-sm font-bold text-gray-700">TAXA DIFAL (%)</label>
+                <div class="relative">
+                    <input type="number" id="taxaDifal" oninput="calculateCost()" placeholder="Ex: 14.00" class="w-full p-4 border border-gray-300 rounded-xl bg-gray-50 focus:ring-brand-color focus:border-brand-color transition duration-150 pr-12" value="14.00" min="0">
+                    <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 font-bold">%</span>
+                </div>
+                <p class="text-xs text-gray-400 mt-1">Ex: 14.00 para 14% (Usaremos 0.14 na fórmula)</p>
+            </div>
+
+
+        </section>
+
+        <hr class="my-10 border-gray-200">
+
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">Detalhamento dos Custos Rateados</h2>
+
+        <div id="results-section" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            
+            <!-- Resultado 1: Frete Rateado -->
+            <div class="result-card bg-indigo-50 p-6 rounded-xl border-l-4 border-indigo-500">
+                <p class="text-sm font-semibold text-indigo-700">FRETE/LOGÍSTICA RATEADO</p>
+                <p id="fretePorItem" class="text-2xl font-bold text-indigo-900 mt-1">R$ 0,00</p>
+                <p class="text-xs text-indigo-500 mt-2">Rateio do Frete Total (Transportadora + Coleta)</p>
+            </div>
+
+            <!-- Resultado 2: DIFAL Total (Antes do Rateio) -->
+            <div class="result-card bg-red-50 p-6 rounded-xl border-l-4 border-red-500">
+                <p class="text-sm font-semibold text-red-700">IMPOSTO DIFAL TOTAL</p>
+                <p id="difalTotal" class="text-2xl font-bold text-red-900 mt-1">R$ 0,00</p>
+                <p class="text-xs text-red-500 mt-2">Valor da Compra Total $\times$ Taxa DIFAL</p>
+            </div>
+
+            <!-- Resultado 3: DIFAL Rateado -->
+            <div class="result-card bg-red-50 p-6 rounded-xl border-l-4 border-red-700">
+                <p class="text-sm font-semibold text-red-700">DIFAL RATEADO POR SKU</p>
+                <p id="difalPorItem" class="text-2xl font-bold text-red-900 mt-1">R$ 0,00</p>
+                <p class="text-xs text-red-500 mt-2">DIFAL Total / Total de Itens</p>
+            </div>
+            
+            <!-- Resultado 4: CUSTO TOTAL (Destaque Principal) -->
+            <div class="result-card bg-brand-color p-6 rounded-xl sm:col-span-2 lg:col-span-1 border-b-4 border-brand-color-700">
+                <p class="text-base font-extrabold text-white">CUSTO REAL FINAL DO SKU</p>
+                <p id="custoTotalSku" class="text-4xl font-extrabold text-white mt-1">R$ 0,00</p>
+                <p class="text-sm text-green-100 mt-2">Custo Fornecedor + Frete Rateado + DIFAL Rateado</p>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        // Função utilitária para formatar números como moeda (BRL)
+        const formatCurrency = (value) => {
+            if (isNaN(value) || value === null || value === undefined) {
+                return 'R$ 0,00';
+            }
+            // Garante que apenas 2 casas decimais sejam exibidas
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 4 // Permite mais casas para a precisão do rateio, se necessário
+            }).format(value);
+        };
+
+        // Função principal para calcular os custos
+        function calculateCost() {
+            // 1. Coleta de dados (convertendo para float/int, ou 0/1 se vazio/inválido)
+            const custoFornecedor = parseFloat(document.getElementById('custoFornecedor').value) || 0;
+            const valorCompraTotal = parseFloat(document.getElementById('valorCompraTotal').value) || 0;
+            const freteTransportadora = parseFloat(document.getElementById('freteTransportadora').value) || 0;
+            const custoColetaLogistica = parseFloat(document.getElementById('custoColetaLogistica').value) || 0;
+            const taxaDifalPercentual = parseFloat(document.getElementById('taxaDifal').value) || 0;
+            
+            // Garante que o total de itens seja pelo menos 1 para evitar divisão por zero
+            let totalDeItens = parseInt(document.getElementById('totalDeItens').value);
+            if (totalDeItens < 1) {
+                totalDeItens = 1;
+                document.getElementById('totalDeItens').value = 1; 
+            }
+
+            // 2. CÁLCULO DOS RATEIOS
+
+            // Frete Total (Soma da transportadora e da coleta/logística)
+            const freteTotal = freteTransportadora + custoColetaLogistica;
+            
+            // Frete Rateado por Item
+            const fretePorItem = freteTotal / totalDeItens;
+            
+            // DIFAL Total: Valor da Compra Total * (Taxa DIFAL / 100)
+            const taxaDifalDecimal = taxaDifalPercentual / 100;
+            const difalTotal = valorCompraTotal * taxaDifalDecimal;
+
+            // DIFAL Rateado por Item
+            const difalPorItem = difalTotal / totalDeItens;
+
+            // 3. CUSTO TOTAL
+            // Custo Unitário = Custo Fornecedor + Frete Rateado + DIFAL Rateado
+            const custoTotalSku = custoFornecedor + fretePorItem + difalPorItem;
+
+            // 4. Exibição dos resultados formatados
+            document.getElementById('fretePorItem').textContent = formatCurrency(fretePorItem);
+            document.getElementById('difalTotal').textContent = formatCurrency(difalTotal);
+            document.getElementById('difalPorItem').textContent = formatCurrency(difalPorItem);
+            document.getElementById('custoTotalSku').textContent = formatCurrency(custoTotalSku);
+        }
+
+        // Executa o cálculo inicial ao carregar a página
+        window.onload = function() {
+            calculateCost();
+        };
+
+    </script>
+</body>
+</html>
